@@ -4,7 +4,7 @@
 
   const STORAGE_KEY = 'mathaqiAccount1';
   const ORDERS_KEY = 'mathaqiOrders12';
-  const legacy = { home, allItems, checkout, show, closeSheet };
+  const legacy = { home, checkout, show, closeSheet };
   const appElement = document.getElementById('app');
   const sheetElement = document.getElementById('sheet');
   const modalElement = document.getElementById('modal');
@@ -111,6 +111,7 @@
     const cartButton = document.querySelector('.nav .center');
     if (cartButton) cartButton.setAttribute('aria-label', quantity ? `السلة، ${quantity} عناصر` : 'السلة');
     bar.hidden = !quantity || !['home', 'categories', 'account/favorites'].includes(currentRoute);
+    appElement.classList.toggle('has-cart', currentRoute === 'categories' && quantity > 0);
     const checkoutTotal = document.getElementById('ac-checkout-total');
     if (checkoutTotal) checkoutTotal.textContent = money(total());
     const checkoutSave = document.getElementById('ac-checkout-save');
@@ -226,17 +227,23 @@
     const selected = state.favorites.includes(index);
     return `<button type="button" class="favorite-button" data-favorite="${index}" aria-pressed="${selected}" aria-label="${selected ? 'إزالة' : 'إضافة'} ${esc(items[index][0])} ${selected ? 'من' : 'إلى'} المفضلة" onclick="MathaqiAccount.toggleFavorite(${index})">${svg('heart',selected)}</button>`;
   }
+  function syncFavoriteButtons() {
+    document.querySelectorAll('[data-favorite]').forEach(button => {
+      const index = Number(button.dataset.favorite);
+      if (!items[index]) return;
+      const selected = state.favorites.includes(index);
+      button.setAttribute('aria-pressed',String(selected));
+      button.setAttribute('aria-label',`${selected ? 'إزالة' : 'إضافة'} ${items[index][0]} ${selected ? 'من' : 'إلى'} المفضلة`);
+      button.innerHTML = svg('heart',selected);
+    });
+  }
   function toggleFavorite(index) {
     if (!Number.isInteger(index) || !items[index]) return;
     const selected = state.favorites.includes(index);
     const favorites = selected ? state.favorites.filter(i => i !== index) : [...state.favorites,index];
     if (!persist({...state,favorites})) return;
     if (currentRoute === 'account/favorites') renderCurrent(false);
-    else document.querySelectorAll(`[data-favorite="${index}"]`).forEach(button => {
-      button.setAttribute('aria-pressed',String(!selected));
-      button.setAttribute('aria-label',`${selected ? 'إضافة' : 'إزالة'} ${items[index][0]} ${selected ? 'إلى' : 'من'} المفضلة`);
-      button.innerHTML = svg('heart',!selected);
-    });
+    else syncFavoriteButtons();
     notify(selected ? 'تمت إزالة الطبق من المفضلة' : 'أُضيف الطبق إلى مفضلتك');
   }
   function renderFavorites() {
@@ -370,12 +377,13 @@
   function renderCurrent(resetScroll) {
     const isAccount = currentRoute.startsWith('account');
     appElement.classList.toggle('account-mode',isAccount || currentRoute==='orders' || currentRoute==='checkout');
+    appElement.classList.toggle('menu-mode',currentRoute==='categories');
     setNavigation(isAccount?'account':currentRoute==='checkout'?'':currentRoute);
-    if (currentRoute==='home'||currentRoute==='categories') {
+    if (currentRoute==='home') {
       slide=0;
       legacy.home();
-      if(currentRoute==='categories') legacy.allItems();
-    } else if (currentRoute==='account') renderAccount();
+    } else if (currentRoute==='categories') MathaqiMenu.render();
+    else if (currentRoute==='account') renderAccount();
     else if(currentRoute==='account/addresses') renderAddresses();
     else if(currentRoute==='account/favorites') renderFavorites();
     else if(currentRoute==='account/preferences') renderPreferences();
@@ -384,10 +392,10 @@
     else if(currentRoute==='checkout') renderCheckout();
     syncCart();
     if(resetScroll) window.scrollTo({top:0,behavior:'instant'});
-    document.title = currentRoute.startsWith('account') ? 'حسابي | مذاقي' : 'مذاقي';
+    document.title = currentRoute === 'categories' ? 'قائمة الطعام | مذاقي' : currentRoute.startsWith('account') ? 'حسابي | مذاقي' : 'مذاقي';
   }
   home = () => navigate('home');
-  allItems = () => navigate('categories');
+  allItems = () => { MathaqiMenu.reset(false); navigate('categories'); };
   historyPage = () => navigate(currentRoute.startsWith('account')?'account/orders':'orders');
   checkout = () => navigate('checkout');
 
@@ -441,11 +449,11 @@
   window.addEventListener('popstate',restoreRoute);
   window.addEventListener('hashchange',restoreRoute);
   window.addEventListener('storage',event=>{
-    if(event.key===STORAGE_KEY){state=readAccount();if(modalElement.hidden && currentRoute !== 'checkout')renderCurrent(false);}
+    if(event.key===STORAGE_KEY){state=readAccount();if(currentRoute==='categories')syncFavoriteButtons();else if(modalElement.hidden && currentRoute !== 'checkout')renderCurrent(false);}
     if(event.key===ORDERS_KEY&&modalElement.hidden&&['account','orders','account/orders'].includes(currentRoute))renderCurrent(false);
   });
 
-  window.MathaqiAccount = { navigate, favoriteButton, toggleFavorite, autoplay:()=>state.preferences.autoplay&&['home','categories'].includes(currentRoute)&&!document.hidden, syncCart };
+  window.MathaqiAccount = { navigate, favoriteButton, toggleFavorite, autoplay:()=>state.preferences.autoplay&&currentRoute==='home'&&!document.hidden, syncCart };
   currentRoute=routeFromHash();
   renderCurrent(false);
 })();
