@@ -36,8 +36,8 @@ jobs:
           from pathlib import Path
           path = Path("android/app/build.gradle")
           source = path.read_text()
-          source, codes = re.subn(r'\bversionCode\s+\d+', 'versionCode 16', source)
-          source, names = re.subn(r'\bversionName\s+"[^"]*"', 'versionName "1.0.16"', source)
+          source, codes = re.subn(r'\bversionCode\s+\d+', 'versionCode 17', source)
+          source, names = re.subn(r'\bversionName\s+"[^"]*"', 'versionName "1.0.17"', source)
           assert codes == 1 and names == 1, "Unexpected Android version configuration"
           path.write_text(source)
           PY
@@ -60,6 +60,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Mathaqi-v16
+          name: Mathaqi-v17
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
