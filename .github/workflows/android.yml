@@ -20,12 +20,46 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Preserve debug signing certificate
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: mathaqi-debug-keystore-v1
       - run: npm install
       - run: npm run build
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Set Android version
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          source, codes = re.subn(r'\bversionCode\s+\d+', 'versionCode 16', source)
+          source, names = re.subn(r'\bversionName\s+"[^"]*"', 'versionName "1.0.16"', source)
+          assert codes == 1 and names == 1, "Unexpected Android version configuration"
+          path.write_text(source)
+          PY
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
+      - name: Verify Android APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify \
+            --verbose --print-certs \
+            android/app/build/outputs/apk/debug/app-debug.apk \
+            | tee "$RUNNER_TEMP/mathaqi-signature.txt"
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          report = (Path(os.environ["RUNNER_TEMP"]) / "mathaqi-signature.txt").read_text()
+          assert re.search(r"Verified using v(?:2|3(?:\.1)?) scheme.*: true", report), \
+              "APK must have a verified v2 or v3 signature"
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Mathaqi-debug
+          name: Mathaqi-v16
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
