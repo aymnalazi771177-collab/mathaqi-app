@@ -132,12 +132,5 @@
     }
   });
 
-  function openCategory(index = -1) {
-    if (!Number.isInteger(index) || index < -1 || index >= cats.length) return;
-    reset(false);
-    browse.category = index;
-    MathaqiAccount.navigate('categories');
-  }
-
-  window.MathaqiMenu = {render, refreshResults, reset, openCategory};
+  window.MathaqiMenu = {render, refreshResults, reset};
 })();

@@ -4,7 +4,7 @@
 
   const STORAGE_KEY = 'mathaqiAccount1';
   const ORDERS_KEY = 'mathaqiOrders12';
-  const legacy = { checkout, show, closeSheet };
+  const legacy = { home, checkout, show, closeSheet };
   const appElement = document.getElementById('app');
   const sheetElement = document.getElementById('sheet');
   const modalElement = document.getElementById('modal');
@@ -110,8 +110,7 @@
     if (badge) { badge.textContent = quantity > 99 ? '99+' : quantity; badge.hidden = !quantity; }
     const cartButton = document.querySelector('.nav .center');
     if (cartButton) cartButton.setAttribute('aria-label', quantity ? `السلة، ${quantity} عناصر` : 'السلة');
-    bar.innerHTML = `<span>الإجمالي: ${money(total())}</span><span>عرض السلة</span>`;
-    bar.hidden = !quantity || !['categories', 'account/favorites'].includes(currentRoute);
+    bar.hidden = !quantity || !['home', 'categories', 'account/favorites'].includes(currentRoute);
     appElement.classList.toggle('has-cart', currentRoute === 'categories' && quantity > 0);
     const checkoutTotal = document.getElementById('ac-checkout-total');
     if (checkoutTotal) checkoutTotal.textContent = money(total());
@@ -123,6 +122,7 @@
     basket = validBasket(basket);
     try { localStorage.setItem('mathaqiBasket12', JSON.stringify(basket)); }
     catch (_) { notify('السلة متاحة الآن، لكن تعذر حفظها بعد إغلاق التطبيق.'); }
+    bar.innerHTML = `<span>الإجمالي: ${money(total())}</span><span>عرض السلة</span>`;
     syncCart();
   };
 
@@ -376,13 +376,13 @@
   }
   function renderCurrent(resetScroll) {
     const isAccount = currentRoute.startsWith('account');
-    appElement.classList.toggle('home-mode',currentRoute==='home');
-    document.body.classList.toggle('home-screen',currentRoute==='home');
     appElement.classList.toggle('account-mode',isAccount || currentRoute==='orders' || currentRoute==='checkout');
     appElement.classList.toggle('menu-mode',currentRoute==='categories');
     setNavigation(isAccount?'account':currentRoute==='checkout'?'':currentRoute);
-    if (currentRoute==='home') MathaqiHome.render();
-    else if (currentRoute==='categories') MathaqiMenu.render();
+    if (currentRoute==='home') {
+      slide=0;
+      legacy.home();
+    } else if (currentRoute==='categories') MathaqiMenu.render();
     else if (currentRoute==='account') renderAccount();
     else if(currentRoute==='account/addresses') renderAddresses();
     else if(currentRoute==='account/favorites') renderFavorites();
